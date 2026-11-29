@@ -1,0 +1,24 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Configurazione</title><link rel="stylesheet" href="css/style.css"></head>
+<body><main style="max-width:520px;margin:6vh auto"><h2>Configurazione iniziale</h2><div class="card">
+<p>Crea i dati cifrati su GitHub. Servono due password diverse (almeno 10 caratteri, meglio frasi lunghe) e un token GitHub limitato a questo repository, con permesso <b>Contents: Read and write</b>.</p>
+<div class="row"><input id="vp" type="password" placeholder="Password per chi lavora (sola lettura)" style="width:100%"></div>
+<div class="row"><input id="ap" type="password" placeholder="Password del furiere (può modificare)" style="width:100%"></div>
+<div class="row"><input id="tk" type="password" placeholder="Token GitHub (github_pat_...)" style="width:100%"></div>
+<div class="row"><input id="op" type="password" placeholder="Solo per cambiare password/token: password furiere attuale" style="width:100%"></div>
+<button onclick="go2()">Crea / aggiorna dati cifrati</button><p id="o"></p></div></main>
+<script src="js/vault.js"></script>
+<script>
+const $ = s => document.querySelector(s), out = (t, c) => { $('#o').className = c || ''; $('#o').textContent = t; };
+// Crea il vault. Con la password attuale compilata mantiene i dati esistenti (cambio password o rinnovo token).
+async function go2() { try {
+  const vp = $('#vp').value, ap = $('#ap').value, tk = $('#tk').value.trim(), old = $('#op').value;
+  if (vp.length < 10 || ap.length < 10 || vp == ap) return out('Le due password devono avere almeno 10 caratteri ed essere diverse.', 'err');
+  if (!tk) return out('Inserisci il token GitHub.', 'err');
+  out('Lavoro in corso, qualche secondo...');
+  const cur = await ghGet(tk); let db = initialDb();
+  if (cur && old) { const x = await unlock(cur.vault, old); if (!x || x.role != 'admin') return out('Password del furiere attuale errata.', 'err'); db = await unseal(await impK(x.k), cur.vault.data); }
+  else if (cur && !confirm('Esistono già dei dati: continuando verranno cancellati. Continuare?')) return out('Annullato.');
+  await ghPut(tk, await makeVault(vp, ap, tk, db), cur && cur.sha);
+  out('Fatto. Dati cifrati salvati su GitHub. Cancella setup.html dal repository e apri il sito.', 'ok');
+} catch (x) { out(x.message, 'err'); } }
+</script></body></html>
