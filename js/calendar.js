@@ -57,7 +57,7 @@ const PRESET = {
 };
 // Giorno 1: D alla riga 1, E alla 2, F alla 3, G alla 4, H alla 5, A alla 6, B prima a riposo (prontezza operativa), C seconda a riposo
 function presetPlan(day1, teams) {
-  return { name: 'Prospetto 6+2', start: day1, end: iso(utc(day1) + 55 * DAY),
+  return { name: 'Turnazione dal ' + day1.split('-').reverse().join('/'), start: day1, end: iso(utc(day1) + 55 * DAY),
     teams: teams.map(t => ({ team: t.id, cycleStart: iso(utc(day1) - ((t.id + 4) % 8) * DAY), pattern: PRESET.pattern })) };
 }
 if (typeof module !== "undefined") module.exports = { gen, presetPlan, PRESET };

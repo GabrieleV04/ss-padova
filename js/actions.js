@@ -22,10 +22,10 @@ function newPlan(){S.draft=null;P=null;PV=null;render()}
 
 // Carica siti, turni e schema del prospetto (foto): chiede la data del giorno 1 e precompila la turnazione, da verificare e pubblicare
 async function preset(){
-  const d=prompt('Data del giorno 1 del prospetto (AAAA-MM-GG)',today());if(d===null)return;
+  const d=prompt('Data di inizio del prospetto, dalle 00:00 (AAAA-MM-GG)','2026-12-14');if(d===null)return;
   if(!/^\d{4}-\d\d-\d\d$/.test(d)||isNaN(Date.parse(d)))return msg('Data non valida: usa il formato AAAA-MM-GG',1);
   if(!confirm('Verranno impostati i 3 siti e i 6 turni del prospetto al posto di quelli attuali. Continuare?'))return;
-  if(await sv('PUT','shifts',PRESET.shifts,'Siti e turni impostati')){S.shifts=JSON.parse(JSON.stringify(PRESET.shifts));P=presetPlan(d,S.teams);PV=null;render()}
+  if(await sv('PUT','shifts',PRESET.shifts,'Siti e turni impostati')){S.shifts=JSON.parse(JSON.stringify(PRESET.shifts));P=presetPlan(d,S.teams);PV=null;S.draft=P;await sv('PUT','draft',P,'Turnazione generata e salvata in bozza: controlla e premi Pubblica');render();prev()}
 }
 // Sceglie una persona tra più risultati della ricerca
 const pickP=i=>{PQ.q=PM[i].name;render()};
