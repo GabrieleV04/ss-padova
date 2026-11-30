@@ -22,3 +22,4 @@ button{cursor:pointer;background:var(--ink);color:#fff;border-color:var(--ink)}b
 @media(max-width:760px){.cd{min-height:60px;padding:2px}.ce .t{display:none}.ce{display:inline-block;padding:0 4px;margin:1px}}
 th.so{cursor:pointer;user-select:none}.ar{color:var(--mut);font-size:11px}.fr th{padding:2px 6px;background:#fafbfc}.fr select{width:100%;font-size:12px;padding:3px}
 @media print{.fr,.ar{display:none}}
+.k-riposo{background:var(--rest)}.k-stesso{background:var(--day)}.k-insieme{background:var(--night)}.k-uno{background:#7a4fc2}
