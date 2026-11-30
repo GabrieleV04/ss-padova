@@ -14,7 +14,7 @@ const unseal = async (key, o) => JSON.parse(dec.decode(await crypto.subtle.decry
 
 // Dati iniziali: 8 mute A-H, 3 postazioni, 6 turni, nessuna turnazione
 const initialDb = () => ({ teams: [...'ABCDEFGH'].map((l, i) => ({ id: i + 1, name: l, members: ['', '', ''] })),
-  shifts: { stations: ['Postazione 1', 'Postazione 2', 'Postazione 3'], slots: [['19:00', '01:00'], ['19:00', '01:00'], ['13:00', '19:00'], ['07:00', '13:00'], ['01:00', '07:00'], ['01:00', '07:00']].map((x, i) => ({ id: i + 1, name: 'Turno ' + (i + 1), start: x[0], end: x[1] })) },
+  shifts: { stations: ['Dinamica Centro (PD01)', 'Turrini (PD04)', 'Ghetto Ebraico (PD03)'], slots: [['19:00', '01:00'], ['19:00', '01:00'], ['13:00', '19:00'], ['07:00', '13:00'], ['01:00', '07:00'], ['01:00', '07:00']].map((x, i) => ({ id: i + 1, name: 'Turno ' + (i + 1), start: x[0], end: x[1] })) },
   schedule: { draft: null, published: null }, history: [] });
 
 // Crea il file vault: chiave dati casuale, protetta da due password diverse (lettori / furiere + token)

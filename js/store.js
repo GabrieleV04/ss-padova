@@ -38,7 +38,11 @@ async function api(m, u, b) {
     const g = gen(d.schedule.draft, d); if (g.issues.length) throw new Error('Impossibile pubblicare: ' + g.issues.join(' | '));
     audit('Turnazione pubblicata', 'plan', pub, d.schedule.draft); d.schedule.published = d.schedule.draft; await persist(); return { ok: 1 };
   }
-  if (k == 'GET history') return d.history.map((h, i) => ({ i, ts: h.ts, user: h.user, type: h.type, kind: h.kind, name: h.kind == 'plan' && h.new ? h.new.name : '', canRestore: h.kind == 'plan' && !!h.new })).reverse();
+  if (k == 'POST unpublish') {                                 // la turnazione resta nello storico
+    if (!pub) throw new Error('Nessuna turnazione pubblicata');
+    audit('Turnazione rimossa dalla pubblicazione', 'plan', pub, null); d.schedule.published = null; await persist(); return { ok: 1 };
+  }
+  if (k == 'GET history') return d.history.map((h, i) => ({ i, ts: h.ts, user: h.user, type: h.type, kind: h.kind, name: h.kind == 'plan' ? ((h.new || h.old) || {}).name || '' : '', canRestore: h.kind == 'plan' && !!h.new })).reverse();
   const rs = u.match(/^history\/(\d+)\/restore$/);
   if (m == 'POST' && rs) {
     const h = d.history[+rs[1]]; if (!h || h.kind != 'plan' || !h.new) throw new Error('Versione non ripristinabile');
@@ -51,6 +55,6 @@ async function api(m, u, b) {
 function exportCsv() {
   const q = v => '"' + String(v).replace(/"/g, '""') + '"';
   const rows = [['Data', 'Giorno', 'Muta', 'Componenti', 'Postazione', 'Entrata', 'Uscita', 'Stato']].concat(S.cal.map(x => { const t = tm(x.team), w = x.status == 'Lavoro';
-    return [fd(x.date), dn(x.date), t.name, t.members.filter(Boolean).join(', '), w ? S.shifts.stations[x.st] : '-', w ? fd(ds(x.s)) + ' ' + hm(x.s) : '-', w ? fd(ds(x.e)) + ' ' + hm(x.e) : '-', x.status]; }));
+    return [fd(x.date), dn(x.date), t.name, t.members.filter(Boolean).join(', '), w ? S.shifts.stations[x.st] : '-', w ? fd(ds(x.s)) + ' ' + hm(x.s) : '-', w ? fd(ds(x.e)) + ' ' + hm(x.e) : '-', x.status + (x.pr ? ' (prontezza operativa)' : '')]; }));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(l => l.map(q).join(';')).join('\r\n')], { type: 'text/csv' })); a.download = 'turni.csv'; a.click();
 }

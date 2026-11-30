@@ -14,3 +14,16 @@ async function pub(){P=col();try{await api('PUT','draft',P);await api('POST','pu
 // Ripristina o duplica una versione dello storico come nuova bozza
 async function rest(i){if(await sv('POST','history/'+i+'/restore',null,'Caricata in bozza')){await load();V='plan';P=null;render()}}
 load();
+
+// Toglie la turnazione dalla pubblicazione: chi lavora non la vede più, ma resta nello storico
+async function unpub(){if(confirm('Rimuovere la turnazione pubblicata? Chi lavora non vedrà più il calendario. Resta nello storico.')&&await sv('POST','unpublish',null,'Turnazione rimossa dalla pubblicazione'))load()}
+// Svuota il modulo per partire da una turnazione nuova
+function newPlan(){S.draft=null;P=null;PV=null;render()}
+
+// Carica siti, turni e schema del prospetto (foto): chiede la data del giorno 1 e precompila la turnazione, da verificare e pubblicare
+async function preset(){
+  const d=prompt('Data del giorno 1 del prospetto (AAAA-MM-GG)',today());if(d===null)return;
+  if(!/^\d{4}-\d\d-\d\d$/.test(d)||isNaN(Date.parse(d)))return msg('Data non valida: usa il formato AAAA-MM-GG',1);
+  if(!confirm('Verranno impostati i 3 siti e i 6 turni del prospetto al posto di quelli attuali. Continuare?'))return;
+  if(await sv('PUT','shifts',PRESET.shifts,'Siti e turni impostati')){S.shifts=JSON.parse(JSON.stringify(PRESET.shifts));P=presetPlan(d,S.teams);PV=null;render()}
+}

@@ -25,7 +25,7 @@ function gen(plan, { teams, shifts }) {
   // 2) Ciclo 6 giorni di lavoro + 2 di riposo, calcolato dalla data di inizio ciclo di ogni muta
   if (ok && !I.size) for (let t = a; t <= b; t += DAY) for (const p of tl) {
     const d = (((t - utc(p.cycleStart)) / DAY) % 8 + 8) % 8;          // posizione nel ciclo: 0-5 lavoro, 6-7 riposo
-    if (d >= 6) { out.push({ date: iso(t), team: p.team, status: 'Riposo' }); continue; }
+    if (d >= 6) { out.push({ date: iso(t), team: p.team, status: 'Riposo', pr: d == 6 }); continue; }   // d==6: primo riposo = prontezza operativa
     const x = (p.pattern || [])[d], sl = x && shifts.slots.find(s => s.id == x.sl);
     if (!sl || !shifts.stations[x.st]) { I.add(`Muta ${tn(p.team)}: il giorno ${d + 1} del ciclo non ha postazione e turno validi`); continue; }
     const s = t + mins(sl.start) * 6e4; let e = t + mins(sl.end) * 6e4;
@@ -48,4 +48,16 @@ function gen(plan, { teams, shifts }) {
   const all = [...I];
   return { out, issues: all.length > 20 ? all.slice(0, 20).concat(`...e altri ${all.length - 20} problemi`) : all };
 }
-if (typeof module !== "undefined") module.exports = { gen };   // funziona sia nel browser sia in Node
+// Prospetto "6 montanti + 2 riposi" (dalla foto): siti, turni e percorso di ogni muta
+const PRESET = {
+  shifts: { stations: ['Dinamica Centro (PD01)', 'Turrini (PD04)', 'Ghetto Ebraico (PD03)'],
+    slots: [['19:00', '01:00'], ['19:00', '01:00'], ['13:00', '19:00'], ['07:00', '13:00'], ['01:00', '07:00'], ['01:00', '07:00']].map((x, i) => ({ id: i + 1, name: 'Turno ' + (i + 1), start: x[0], end: x[1] })) },
+  // Righe del prospetto: 1 Dinamica Centro 19-01, 2 Turrini 19-01, 3 Ghetto 13-19, 4 Ghetto 07-13, 5 Dinamica Centro 01-07, 6 Ghetto 01-07
+  pattern: [{ st: 0, sl: 1 }, { st: 1, sl: 2 }, { st: 2, sl: 3 }, { st: 2, sl: 4 }, { st: 0, sl: 5 }, { st: 2, sl: 6 }]
+};
+// Giorno 1: D alla riga 1, E alla 2, F alla 3, G alla 4, H alla 5, A alla 6, B prima a riposo (prontezza operativa), C seconda a riposo
+function presetPlan(day1, teams) {
+  return { name: 'Prospetto 6+2', start: day1, end: iso(utc(day1) + 55 * DAY),
+    teams: teams.map(t => ({ team: t.id, cycleStart: iso(utc(day1) - ((t.id + 4) % 8) * DAY), pattern: PRESET.pattern })) };
+}
+if (typeof module !== "undefined") module.exports = { gen, presetPlan, PRESET };
