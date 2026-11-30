@@ -27,3 +27,5 @@ async function preset(){
   if(!confirm('Verranno impostati i 3 siti e i 6 turni del prospetto al posto di quelli attuali. Continuare?'))return;
   if(await sv('PUT','shifts',PRESET.shifts,'Siti e turni impostati')){S.shifts=JSON.parse(JSON.stringify(PRESET.shifts));P=presetPlan(d,S.teams);PV=null;render()}
 }
+// Sceglie una persona tra più risultati della ricerca
+const pickP=i=>{PQ.q=PM[i].name;render()};

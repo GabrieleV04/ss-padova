@@ -1,4 +1,5 @@
 // Viste: ogni voce di VIEWS restituisce l'HTML di una pagina; render() disegna menu e pagina
+let PQ={q:'',all:false,f:''},PR=[],PM=[];   // stato della ricerca persona
 // Tabella turni: blu = notte, verde = giorno, grigio = riposo; entrata e uscita con data (notte: uscita il giorno dopo)
 const table=rows=>`<div class="card w"><table><tr>${['Data','Giorno','Muta','Componenti','Postazione','Entrata','Uscita','Stato'].map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(x=>{const t=tm(x.team),w=x.status=='Lavoro',l=w&&S.shifts.slots.find(s=>s.id==x.sl),c=w?(l&&isN(l)?'Notte':'Giorno'):'Riposo';
  return`<tr><td>${fd(x.date)}</td><td>${dn(x.date)}</td><td><b>${e(t.name)}</b></td><td>${e(t.members.filter(Boolean).join(', ')||'-')}</td><td>${w?e(S.shifts.stations[x.st]):'-'}</td><td>${w?fd(ds(x.s))+' '+hm(x.s):'-'}</td><td>${w?fd(ds(x.e))+' '+hm(x.e):'-'}</td><td><span class="b ${c}">${w?c:x.pr?'Riposo · prontezza operativa':'Riposo'}</span></td></tr>`}).join('')||'<tr><td colspan=8>Nessun dato</td></tr>'}</table></div>`;
@@ -10,10 +11,21 @@ function nav(n){if(n==0)D0=today();else if(M=='mese'){const d=new Date(D0+'T00:0
 const sq=(k,v)=>{Q[k]=v;render()};
 // Pagine dell'applicazione
 const VIEWS={
-// Dashboard: situazione di oggi, turni in corso, prossimi cambi e riposi
-oggi(){const t=today(),now=Date.now()-new Date().getTimezoneOffset()*6e4,c=S.cal,td=c.filter(x=>x.date==t),run=c.filter(x=>x.s<=now&&now<x.e);
- const st=[['Mute',S.teams.length],['Componenti',S.teams.reduce((n,x)=>n+x.members.filter(Boolean).length,0)],['Al lavoro oggi',td.filter(x=>x.status=='Lavoro').length],['A riposo oggi',td.filter(x=>x.status=='Riposo').length],['In prontezza operativa',td.filter(x=>x.pr).length],['Turni in corso',run.length],['Postazioni occupate ora',new Set(run.map(x=>x.st)).size+'/'+S.shifts.stations.length]];
- return`<h2>Situazione di oggi: ${dn(t)} ${fd(t)}, ${new Date().toTimeString().slice(0,5)}</h2>${S.pubName?'':'<div class=card>Nessuna turnazione pubblicata.</div>'}<div class=grid>${st.map(([l,n])=>`<div class=card><div class=n>${n}</div>${l}</div>`).join('')}</div><h3>Assegnazioni di oggi</h3>${table(td)}<h3>Prossimi cambi turno</h3>${table(c.filter(x=>x.s>now).slice(0,6))}<h3>Prossimi giorni di riposo</h3>${table(c.filter(x=>x.status=='Riposo'&&x.date>t).slice(0,6))}`},
+// Dashboard: avvisi, numeri di oggi, postazioni, stato di ogni muta, prossimi cambi turno e tutte le assegnazioni di oggi
+oggi(){const t=today(),now=Date.now()-new Date().getTimezoneOffset()*6e4,c=S.cal,td=c.filter(x=>x.date==t),run=c.filter(x=>x.s<=now&&now<x.e),
+ first=c.length?c[0].date:'',last=c.length?c[c.length-1].date:'',nm=S.teams.reduce((n,x)=>n+x.members.filter(Boolean).length,0),tot=S.teams.length*3,al=[],
+ mb=id=>e(tm(id).members.filter(Boolean).join(', ')||'componenti non inseriti'),span=x=>hm(x.s)+'–'+hm(x.e)+(ds(x.e)>ds(x.s)?' (+1)':'');
+ if(!S.pubName)al.push('Nessuna turnazione pubblicata.');else{if(first>t)al.push('La turnazione pubblicata inizia il '+fd(first)+'.');if(last<t)al.push('La turnazione pubblicata è terminata il '+fd(last)+'.');else if(last<=add(t,7))al.push('La turnazione pubblicata termina il '+fd(last)+': prepara la successiva.')}
+ if(nm<tot)al.push(`Inseriti ${nm} componenti su ${tot}: completa i nomi nella pagina Mute.`);
+ const st=[['Mute',S.teams.length],['Componenti',nm+'/'+tot],['Al lavoro oggi',td.filter(x=>x.status=='Lavoro').length],['A riposo oggi',td.filter(x=>x.status=='Riposo').length],['In prontezza operativa',td.filter(x=>x.pr).length],['Turni in corso',run.length],['Postazioni occupate ora',new Set(run.map(x=>x.st)).size+'/'+S.shifts.stations.length]];
+ // un riquadro per postazione: turni di oggi (e quello di ieri ancora in corso), evidenziato quello attivo
+ const stp=S.shifts.stations.map((n,i)=>`<div class=card><b>${e(n)}</b>${c.filter(x=>x.st===i&&(x.date==t||(x.s<=now&&now<x.e))).sort((a,b)=>a.s-b.s).map(x=>`<div class="ln ${x.s<=now&&now<x.e?'live':''}"><span>${span(x)}</span><span><b>${e(tm(x.team).name)}</b> ${mb(x.team)}</span></div>`).join('')||'<div class=ln>Nessun turno oggi</div>'}</div>`).join('');
+ // un riquadro per muta: stato adesso, postazione e orario, componenti, prossimo riposo
+ const tc=S.teams.map(m=>{const r0=run.find(y=>y.team==m.id),z=r0||td.find(y=>y.team==m.id),w=z&&z.status=='Lavoro',l=w&&S.shifts.slots.find(s=>s.id==z.sl),nr=c.find(y=>y.team==m.id&&y.status=='Riposo'&&y.date>=t);
+  return`<div class=card><div class=row><b style="font-size:20px">${e(m.name)}</b><span class="b ${w?(isN(l)?'Notte':'Giorno'):'Riposo'}">${r0?'In servizio ora':w?'Oggi lavora':z&&z.pr?'Prontezza operativa':z?'Riposo':'Non in turnazione'}</span></div>${w?`<div>${e(S.shifts.stations[z.st])}, ${span(z)}</div>`:''}<div class=mut>${mb(m.id)}</div>${nr?`<div class=mut>Prossimo riposo: ${nr.date==t?'oggi':dn(nr.date)+' '+fd(nr.date)}</div>`:''}</div>`}).join('');
+ return`<h2>Dashboard: ${dn(t)} ${fd(t)}, ${new Date().toTimeString().slice(0,5)}</h2>${al.map(a=>`<div class="card al">${e(a)}</div>`).join('')}${S.pubName?`<p class=mut>Turnazione pubblicata: <b>${e(S.pubName)}</b>, dal ${fd(first)} al ${fd(last)}</p>`:''}
+ <div class=grid>${st.map(([l,n])=>`<div class=card><div class=n>${n}</div>${l}</div>`).join('')}</div><h3>Postazioni oggi</h3><div class=grid2>${stp}</div><h3>Stato delle mute</h3><div class=grid2>${tc}</div>
+ <h3>Prossimi cambi turno</h3>${table(c.filter(x=>x.s>now).slice(0,8))}<h3>Tutte le assegnazioni di oggi</h3>${table(td)}`},
 // Calendario con 4 viste, ricerca e filtri
 cal(){const[a,b]=rng(),qq=Q.q.toLowerCase(),r=S.cal.filter(x=>x.date>=a&&x.date<=b&&(!qq||(tm(x.team).name+' '+tm(x.team).members.join(' ')).toLowerCase().includes(qq))&&(!Q.st||x.st==Q.st)&&(!Q.sl||x.sl==Q.sl)&&(!Q.stat||x.status==Q.stat));
  const op=(v,l)=>`<option value="${v}" ${Q.stat==v?'selected':''}>${l}</option>`;
@@ -22,6 +34,15 @@ cal(){const[a,b]=rng(),qq=Q.q.toLowerCase(),r=S.cal.filter(x=>x.date>=a&&x.date<
  <div class="row np"><input placeholder="Cerca muta o componente" value="${e(Q.q)}" onchange="sq('q',this.value)"><select onchange="sq('st',this.value)"><option value="">Tutte le postazioni</option>${S.shifts.stations.map((s,i)=>`<option value="${i}" ${Q.st==i&&Q.st!==''?'selected':''}>${e(s)}</option>`).join('')}</select>
  <select onchange="sq('sl',this.value)"><option value="">Tutti gli orari</option>${S.shifts.slots.map(l=>`<option value="${l.id}" ${Q.sl==l.id?'selected':''}>${e(l.name)} ${l.start}-${l.end}</option>`).join('')}</select>
  <select onchange="sq('stat',this.value)">${op('','Lavoro e riposo')}${op('Lavoro','Solo lavoro')}${op('Riposo','Solo riposi')}</select><button class=s onclick="print()">Stampa</button><button class=s onclick="exportCsv()">Esporta Excel (CSV)</button></div>${table(r)}`},
+// Cerca persona: tutti i turni della muta di cui fa parte (nome anche parziale, in qualsiasi ordine, senza accenti)
+pers(){const t=today(),now=Date.now()-new Date().getTimezoneOffset()*6e4,nz=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),tk=nz(PQ.q).split(/\s+/).filter(Boolean),
+ hit=tk.length?S.teams.flatMap(m=>m.members.filter(Boolean).map(n=>({name:n,team:m}))).filter(p=>tk.every(w=>nz(p.name).includes(w))):[];PM=hit;let out='<p class=mut>Scrivi nome e/o cognome di un componente.</p>';
+ if(tk.length&&!hit.length)out='<div class=card>Nessuna persona trovata. Controlla che i nomi siano inseriti nella pagina Mute.</div>';
+ else if(hit.length>1&&!hit.every(p=>p.name==hit[0].name&&p.team==hit[0].team))out=`<div class=card>Trovate ${hit.length} persone, scegli:<div class=row>${hit.map((p,i)=>`<button class=s onclick="pickP(${i})">${e(p.name)} (muta ${e(p.team.name)})</button>`).join('')}</div></div>`;
+ else if(hit.length){const p=hit[0],m=p.team,r=S.cal.filter(x=>x.team==m.id),sh=r.filter(x=>(PQ.all||x.date>=t)&&(!PQ.f||x.status==PQ.f)),nx=r.find(x=>x.status=='Lavoro'&&x.e>now),nr=r.find(x=>x.status=='Riposo'&&x.date>=t),w=r.filter(x=>x.status=='Lavoro').length;PR=sh;
+  out=`<div class=card><div class=row><b style="font-size:20px">${e(p.name)}</b><span>Muta ${e(m.name)}</span></div><div class=grid>${[['Prossimo turno',nx?(nx.s<=now?'In corso: ':'')+fd(ds(nx.s))+' '+hm(nx.s)+', '+e(S.shifts.stations[nx.st]):'-'],['Prossimo riposo',nr?dn(nr.date)+' '+fd(nr.date):'-'],['Giorni di lavoro in turnazione',w],['Giorni di riposo in turnazione',r.length-w]].map(([l,v])=>`<div class=card><b>${v}</b><br>${l}</div>`).join('')}</div></div>
+  <div class="row np"><select onchange="PQ.all=this.value=='1';render()"><option value=0>Da oggi</option><option value=1 ${PQ.all?'selected':''}>Tutto il periodo</option></select><select onchange="PQ.f=this.value;render()"><option value="">Lavoro e riposo</option><option value=Lavoro ${PQ.f=='Lavoro'?'selected':''}>Solo lavoro</option><option value=Riposo ${PQ.f=='Riposo'?'selected':''}>Solo riposi</option></select><button class=s onclick="print()">Stampa</button><button class=s onclick="exportCsv(PR,'turni-persona.csv')">Esporta Excel (CSV)</button></div>${table(sh)}`}
+ return`<h2>Cerca persona</h2><div class="row np"><input placeholder="Nome e/o cognome" value="${e(PQ.q)}" onchange="PQ.q=this.value;render()" style="min-width:240px"><button onclick="render()">Cerca</button></div>${out}`},
 // Mute e componenti (modificabili solo dall'amministratore)
 mute(){const adm=S.me.role=='admin',d=adm?'':'disabled';return`<h2>Mute</h2>`+S.teams.map((t,i)=>`<div class=card><div class=row><b>Muta</b><input ${d} value="${e(t.name)}" onchange="S.teams[${i}].name=this.value;saveT()" style="width:90px">${[0,1,2].map(j=>`<input ${d} placeholder="Componente ${j+1}: nome e cognome" value="${e(t.members[j])}" onchange="S.teams[${i}].members[${j}]=this.value;saveT()">`).join('')}</div></div>`).join('')},
 // Postazioni e orari (amministratore)
@@ -38,5 +59,5 @@ hist(){return`<h2>Storico</h2><div class="card w"><table><tr><th>Data e ora</th>
 };
 // Disegna menu laterale (voci diverse per amministratore e lettore) e pagina corrente
 function render(){if(!S){$('#app').innerHTML=`<main style="max-width:340px;margin:12vh auto"><h2>Accesso</h2><div class=card><div class=row><input id=p type=password placeholder="Password" autocomplete=current-password style="width:100%" onkeydown="event.key=='Enter'&&login()"></div><button onclick="login()">Accedi</button></div></main>`;return}
- const adm=S.me.role=='admin',it=[['oggi','Dashboard'],['cal','Calendario'],['mute','Mute']].concat(adm?[['sh','Postazioni e orari'],['plan','Turnazione'],['hist','Storico']]:[]);
+ const adm=S.me.role=='admin',it=[['oggi','Dashboard'],['cal','Calendario'],['pers','Cerca persona'],['mute','Mute']].concat(adm?[['sh','Postazioni e orari'],['plan','Turnazione'],['hist','Storico']]:[]);
  $('#app').innerHTML=`<nav class=np><b>Turni mute</b>${it.map(([k,l])=>`<a class="${V==k?'on':''}" onclick="go('${k}')">${l}</a>`).join('')}<a onclick="logout()">Esci (${e(S.me.username)})</a></nav><main>${VIEWS[V]()}</main>`}

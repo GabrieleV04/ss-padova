@@ -52,9 +52,9 @@ async function api(m, u, b) {
 }
 
 // Esporta il calendario pubblicato in CSV (si apre in Excel)
-function exportCsv() {
+function exportCsv(list = S.cal, file = 'turni.csv') {   // di default tutto il calendario; con list solo quelle righe
   const q = v => '"' + String(v).replace(/"/g, '""') + '"';
-  const rows = [['Data', 'Giorno', 'Muta', 'Componenti', 'Postazione', 'Entrata', 'Uscita', 'Stato']].concat(S.cal.map(x => { const t = tm(x.team), w = x.status == 'Lavoro';
+  const rows = [['Data', 'Giorno', 'Muta', 'Componenti', 'Postazione', 'Entrata', 'Uscita', 'Stato']].concat(list.map(x => { const t = tm(x.team), w = x.status == 'Lavoro';
     return [fd(x.date), dn(x.date), t.name, t.members.filter(Boolean).join(', '), w ? S.shifts.stations[x.st] : '-', w ? fd(ds(x.s)) + ' ' + hm(x.s) : '-', w ? fd(ds(x.e)) + ' ' + hm(x.e) : '-', x.status + (x.pr ? ' (prontezza operativa)' : '')]; }));
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(l => l.map(q).join(';')).join('\r\n')], { type: 'text/csv' })); a.download = 'turni.csv'; a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(l => l.map(q).join(';')).join('\r\n')], { type: 'text/csv' })); a.download = file; a.click();
 }
