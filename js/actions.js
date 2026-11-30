@@ -29,3 +29,6 @@ async function preset(){
 }
 // Sceglie una persona tra più risultati della ricerca
 const pickP=i=>{PQ.q=PM[i].name;render()};
+// Ordina le tabelle per colonna (secondo clic = verso opposto) e filtra per valore di colonna
+const srt=k=>{SO=SO.k==k?{k,d:-SO.d}:{k,d:1};render()};
+const cf=(h,v)=>{CF[h]=v;render()};
