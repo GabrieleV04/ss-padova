@@ -1,5 +1,5 @@
 // Stato globale, funzioni di utilità, chiamate API, login/logout
-let S=null,V='oggi',D0=today(),M='giorno',Q={q:'',st:'',sl:'',stat:''},P=null,PV=null,H=[],U=[];
+let S=null,V='oggi',D0=today(),M='mese',Q={q:'',st:'',sl:'',stat:''},P=null,PV=null,H=[],U=[];
 function today(){return new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10)}
 // Selettore, escape HTML (anti-XSS) e formattazione di date e orari
 const $=s=>document.querySelector(s),e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -11,7 +11,7 @@ const GG=['Domenica','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sa
 // Messaggio temporaneo in alto a destra (rosso se errore)
 function msg(t,er){const m=$('#msg');m.className='card '+(er?'err':'ok');m.textContent=t;m.hidden=false;clearTimeout(msg.t);msg.t=setTimeout(()=>m.hidden=true,5000)}
 // Carica lo stato dal server; senza sessione mostra il login
-async function load(){try{S=await api('GET','state')}catch{S=null}render()}
+async function load(){try{S=await api('GET','state');if(S.cal.length&&(D0<S.cal[0].date||D0>S.cal[S.cal.length-1].date))D0=S.cal[0].date}catch{S=null}render()}
 async function login(){try{await api('POST','login',{password:$('#p').value});V='oggi';load()}catch(x){msg(x.message,1)}}
 async function logout(){await api('POST','logout');S=null;render()}
 async function go(k){V=k;if(k=='hist')H=await api('GET','history');if(k=='plan')P=null;render()}

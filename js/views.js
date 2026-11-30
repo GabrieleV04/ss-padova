@@ -1,4 +1,5 @@
 // Viste: ogni voce di VIEWS restituisce l'HTML di una pagina; render() disegna menu e pagina
+const MN=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'],MS=MN.map(x=>x.slice(0,3).toLowerCase());
 let PQ={q:'',all:false,f:''},PR=[],PM=[];   // stato della ricerca persona
 // Tabella turni: blu = notte, verde = giorno, grigio = riposo; entrata e uscita con data (notte: uscita il giorno dopo)
 const table=rows=>`<div class="card w"><table><tr>${['Data','Giorno','Muta','Componenti','Postazione','Entrata','Uscita','Stato'].map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(x=>{const t=tm(x.team),w=x.status=='Lavoro',l=w&&S.shifts.slots.find(s=>s.id==x.sl),c=w?(l&&isN(l)?'Notte':'Giorno'):'Riposo';
@@ -26,14 +27,19 @@ oggi(){const t=today(),now=Date.now()-new Date().getTimezoneOffset()*6e4,c=S.cal
  return`<h2>Dashboard: ${dn(t)} ${fd(t)}, ${new Date().toTimeString().slice(0,5)}</h2>${al.map(a=>`<div class="card al">${e(a)}</div>`).join('')}${S.pubName?`<p class=mut>Turnazione pubblicata: <b>${e(S.pubName)}</b>, dal ${fd(first)} al ${fd(last)}</p>`:''}
  <div class=grid>${st.map(([l,n])=>`<div class=card><div class=n>${n}</div>${l}</div>`).join('')}</div><h3>Postazioni oggi</h3><div class=grid2>${stp}</div><h3>Stato delle mute</h3><div class=grid2>${tc}</div>
  <h3>Prossimi cambi turno</h3>${table(c.filter(x=>x.s>now).slice(0,8))}<h3>Tutte le assegnazioni di oggi</h3>${table(td)}`},
-// Calendario con 4 viste, ricerca e filtri
-cal(){const[a,b]=rng(),qq=Q.q.toLowerCase(),r=S.cal.filter(x=>x.date>=a&&x.date<=b&&(!qq||(tm(x.team).name+' '+tm(x.team).members.join(' ')).toLowerCase().includes(qq))&&(!Q.st||x.st==Q.st)&&(!Q.sl||x.sl==Q.sl)&&(!Q.stat||x.status==Q.stat));
- const op=(v,l)=>`<option value="${v}" ${Q.stat==v?'selected':''}>${l}</option>`;
- return`<h2>Calendario</h2><div class="row np">${['giorno','settimana','mese','elenco'].map(m=>`<button class="${M==m?'':'s'}" onclick="M='${m}';render()">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>
- <div class="row np"><button class=s onclick="nav(-1)">‹ Precedente</button><button class=s onclick="nav(0)">Oggi</button><button class=s onclick="nav(1)">Successivo ›</button><b>${M=='elenco'?'Tutte le date':fd(a)+(a==b?'':' – '+fd(b))}</b></div>
+// Calendario: mese e settimana a griglia colorata (si tocca un giorno per il dettaglio), giorno ed elenco a tabella; ricerca e filtri valgono per tutte le viste
+cal(){const[a,b]=rng(),qq=Q.q.toLowerCase(),f=S.cal.filter(x=>(!qq||(tm(x.team).name+' '+tm(x.team).members.join(' ')).toLowerCase().includes(qq))&&(!Q.st||x.st==Q.st)&&(!Q.sl||x.sl==Q.sl)&&(!Q.stat||x.status==Q.stat)),grid=M=='mese'||M=='settimana',
+ dw=s=>(new Date(s+'T00:00:00Z').getUTCDay()+6)%7,op=(v,l)=>`<option value="${v}" ${Q.stat==v?'selected':''}>${l}</option>`;let body;
+ if(grid){const s0=add(a,-dw(a)),e0=add(b,6-dw(b)),by={},code=n=>(n.match(/\(([^)]+)\)/)||[0,n.slice(0,4)])[1],cells=[];f.filter(x=>x.date>=s0&&x.date<=e0).forEach(x=>(by[x.date]??=[]).push(x));
+  for(let d=s0;d<=e0;d=add(d,1)){const l=by[d]||[],w=l.filter(x=>x.status=='Lavoro').sort((p,q)=>p.s-q.s),rs=l.filter(x=>x.status=='Riposo');
+   cells.push(`<div class="cd ${d==today()?'tod':''} ${M=='mese'&&d.slice(0,7)!=a.slice(0,7)?'oth':''}" onclick="D0='${d}';M='giorno';render()"><div class=dn>${+d.slice(8)}${d.slice(8)=='01'||d==s0?' '+MS[+d.slice(5,7)-1]:''}</div>${w.map(x=>`<div class="ce ${isN(S.shifts.slots.find(y=>y.id==x.sl))?'Notte':'Giorno'}"><b>${e(tm(x.team).name)}</b><span class=t> ${hm(x.s).slice(0,2)}–${hm(x.e).slice(0,2)} ${e(code(S.shifts.stations[x.st]))}</span></div>`).join('')}${rs.length?`<div class="ce Riposo"><span class=t>Riposo </span>${rs.map(x=>`<b>${e(tm(x.team).name)}${x.pr?'*':''}</b>`).join(' ')}</div>`:''}</div>`)}
+  body=`<div class=cal>${['Lun','Mar','Mer','Gio','Ven','Sab','Dom'].map(h=>`<div class=ch>${h}</div>`).join('')}${cells.join('')}</div><p class=mut>Blu: turno di notte. Verde: turno di giorno. Grigio: riposo (* = prontezza operativa). Le ore sono entrata–uscita, poi il codice del sito. Tocca un giorno per il dettaglio.</p>`}
+ else body=table(f.filter(x=>x.date>=a&&x.date<=b));
+ return`<h2>Calendario</h2><div class="row np">${['mese','settimana','giorno','elenco'].map(m=>`<button class="${M==m?'':'s'}" onclick="M='${m}';render()">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>
+ <div class="row np"><button class=s onclick="nav(-1)">‹ Precedente</button><button class=s onclick="nav(0)">Oggi</button><button class=s onclick="nav(1)">Successivo ›</button><b>${M=='elenco'?'Tutte le date':M=='mese'?MN[+a.slice(5,7)-1]+' '+a.slice(0,4):fd(a)+(a==b?'':' – '+fd(b))}</b></div>
  <div class="row np"><input placeholder="Cerca muta o componente" value="${e(Q.q)}" onchange="sq('q',this.value)"><select onchange="sq('st',this.value)"><option value="">Tutte le postazioni</option>${S.shifts.stations.map((s,i)=>`<option value="${i}" ${Q.st==i&&Q.st!==''?'selected':''}>${e(s)}</option>`).join('')}</select>
  <select onchange="sq('sl',this.value)"><option value="">Tutti gli orari</option>${S.shifts.slots.map(l=>`<option value="${l.id}" ${Q.sl==l.id?'selected':''}>${e(l.name)} ${l.start}-${l.end}</option>`).join('')}</select>
- <select onchange="sq('stat',this.value)">${op('','Lavoro e riposo')}${op('Lavoro','Solo lavoro')}${op('Riposo','Solo riposi')}</select><button class=s onclick="print()">Stampa</button><button class=s onclick="exportCsv()">Esporta Excel (CSV)</button></div>${table(r)}`},
+ <select onchange="sq('stat',this.value)">${op('','Lavoro e riposo')}${op('Lavoro','Solo lavoro')}${op('Riposo','Solo riposi')}</select><button class=s onclick="print()">Stampa</button><button class=s onclick="exportCsv()">Esporta Excel (CSV)</button></div>${body}`},
 // Cerca persona: tutti i turni della muta di cui fa parte (nome anche parziale, in qualsiasi ordine, senza accenti)
 pers(){const t=today(),now=Date.now()-new Date().getTimezoneOffset()*6e4,nz=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),tk=nz(PQ.q).split(/\s+/).filter(Boolean),
  hit=tk.length?S.teams.flatMap(m=>m.members.filter(Boolean).map(n=>({name:n,team:m}))).filter(p=>tk.every(w=>nz(p.name).includes(w))):[];PM=hit;let out='<p class=mut>Scrivi nome e/o cognome di un componente.</p>';
