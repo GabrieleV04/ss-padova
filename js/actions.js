@@ -51,3 +51,8 @@ const delAbs=async id=>{if(confirm("Rimuovere l'assenza?")&&await sv('POST','abs
 const pickS=async i=>{const c=CS[i],a=S.extra.abs.find(y=>y.id==SG);if(confirm(`Confermi: ${c.name} (muta ${c.team.name}) sostituisce ${a.person}?`)&&await sv('POST','sub',{id:SG,name:c.name,team:c.team.id},'Sostituzione confermata')){SG=0;load()}};
 const undoSub=async id=>{if(confirm("Annullare la sostituzione e ripristinare l'assegnazione originale?")&&await sv('POST','sub/undo',{id},'Sostituzione annullata'))load()};
 const saveMR=async v=>{if(await sv('POST','minrest',{h:v},'Riposo minimo salvato'))load()};
+// Personale di ufficio e comando: ogni modifica salva l'elenco completo (le righe senza nome non vengono salvate)
+const saveStaff=async()=>{if(await sv('PUT','staff',S.extra.staff,'Personale salvato'))load()};
+const SF=(i,k,v)=>{S.extra.staff[i][k]=v;saveStaff()};
+const addStaff=()=>{S.extra.staff.push({name:'',role:'',kind:'Ufficio'});render()};
+const delStaff=i=>{if(confirm('Eliminare questa persona?')){S.extra.staff.splice(i,1);saveStaff()}};

@@ -14,7 +14,7 @@ async function api(m, u, b) {
     let v = await r.json(); const x = await unlock(v, String(b.password || '')); if (!x) throw new Error('Password errata');
     ST = { role: x.role, token: x.token, K: await impK(x.k), vault: v };
     if (x.role == 'admin') { const g = await ghGet(x.token); ST.vault = g.vault; ST.sha = g.sha; }   // il furiere parte sempre dall'ultima versione
-    ST.db = await unseal(ST.K, ST.vault.data); ST.db.extra = ST.db.extra || { insp: [], abs: [], notes: {}, minRest: 11 }; return { ok: 1 };
+    ST.db = await unseal(ST.K, ST.vault.data); ST.db.extra = ST.db.extra || { insp: [], abs: [], notes: {}, minRest: 11 }; ST.db.extra.staff = ST.db.extra.staff || []; return { ok: 1 };
   }
   if (k == 'POST logout') { ST = null; return { ok: 1 }; }
   need(); const d = ST.db, pub = d.schedule.published;
@@ -52,6 +52,11 @@ async function api(m, u, b) {
     const old = cp(ab); ab.sub = { name: c.name, team: c.team.id }; audit('Sostituzione confermata', 'extra', old, cp(ab)); await persist(); return { ok: 1 };
   }
   if (k == 'POST sub/undo') { if (!ab.sub) throw new Error('Nessuna sostituzione da annullare'); const old = cp(ab); ab.sub = null; audit('Sostituzione annullata', 'extra', old, cp(ab)); await persist(); return { ok: 1 }; }
+  if (k == 'PUT staff') {                                      // personale di ufficio e comando: non è nelle mute e non ha turni
+    if (!Array.isArray(b) || b.length > 100) throw new Error('Elenco del personale non valido');
+    const n = b.map(p => ({ name: String(p.name || '').trim().slice(0, 60), role: String(p.role || '').trim().slice(0, 60), kind: p.kind == 'Comando' ? 'Comando' : 'Ufficio' })).filter(p => p.name);
+    audit('Modifica personale ufficio e comando', 'extra', x.staff, n); x.staff = n; await persist(); return { ok: 1 };
+  }
   if (k == 'POST minrest') { const h = +b.h; if (!(h >= 0 && h <= 48)) throw new Error('Riposo minimo non valido (0-48 ore)'); x.minRest = h; await persist(); return { ok: 1 }; }
   if (k == 'PUT teams') {
     if (!Array.isArray(b) || b.length != d.teams.length) throw new Error('Dati mute non validi');
