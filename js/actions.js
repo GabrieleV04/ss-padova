@@ -37,7 +37,12 @@ const pickC=(k,i)=>{PC[k?'b':'a']=PCM[k][i].name;render()};
 
 // Note, ispezioni e sostituzioni: ogni azione salva su GitHub (solo furiere) e ricarica lo stato
 const saveNote=async(d,t,v)=>{if(await sv('PUT','note',{date:d,team:t,text:v},'Nota salvata'))load()};
-const saveI=async()=>{const g=i=>$('#'+i);if(await sv('POST','insp',{id:IF.id||undefined,date:g('i_d').value,time:g('i_t').value,st:g('i_s').value,team:g('i_m').value,people:g('i_p').value,detail:g('i_x').value,on:g('i_a').checked},'Ispezione salvata')){IF=newI();load()}};
+// Sceglie la muta da ispezionare: compila postazione e ora (inizio turno) dal turno di quel giorno
+const pickM=t=>{const x=S.cal.find(o=>o.date==IF.date&&o.team==t&&o.status=='Lavoro');IF.team=t;IF.st=x.st;IF.time=hm(x.s);render()};
+// Salva l'ispezione; se l'ora è fuori dalla fascia del turno della muta scelta chiede conferma
+const saveI=async()=>{const x=IF.team&&S.cal.find(o=>o.date==IF.date&&o.team==IF.team&&o.status=='Lavoro');
+ if(x&&IF.time&&((mm(IF.time)-mm(hm(x.s))+1440)%1440)>=(x.e-x.s)/6e4&&!confirm("L'ora scelta è fuori dalla fascia del turno ("+hm(x.s)+'–'+hm(x.e)+'). Salvare comunque?'))return;
+ if(await sv('POST','insp',{id:IF.id||undefined,date:IF.date,time:IF.time,st:IF.st==null?'':IF.st,team:IF.team||'',people:IF.people,detail:IF.detail,on:IF.on},'Ispezione salvata')){IF=newI();load()}};
 const editI=id=>{IF={...S.extra.insp.find(i=>i.id==id)};render()};
 const togI=async id=>{const i=S.extra.insp.find(y=>y.id==id);if(await sv('POST','insp',{...i,on:!i.on},i.on?'Ispezione disattivata':'Ispezione attivata'))load()};
 const delI=async id=>{if(confirm('Eliminare questa ispezione?')&&await sv('POST','insp/del',{id},'Ispezione eliminata'))load()};
