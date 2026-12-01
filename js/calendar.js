@@ -60,4 +60,26 @@ function presetPlan(day1, teams) {
   return { name: 'Turnazione dal ' + day1.split('-').reverse().join('/'), start: day1, end: iso(utc(day1) + 55 * DAY),
     teams: teams.map(t => ({ team: t.id, cycleStart: iso(utc(day1) - ((t.id + 4) % 8) * DAY), pattern: PRESET.pattern })) };
 }
-if (typeof module !== "undefined") module.exports = { gen, presetPlan, PRESET };
+
+// Candidati alla sostituzione di un'assenza ab={id,date,team,person}. Esclude chi è assente, ha già una sostituzione, ha turni sovrapposti
+// o non rispetta il riposo minimo (ex.minRest ore). Ordine: compatibili prima; poi prontezza operativa, riposo, altri turni compatibili.
+function candidates(cal, teams, ex, ab) {
+  const x = cal.find(o => o.date == ab.date && o.team == ab.team && o.status == 'Lavoro'); if (!x) return [];
+  const rest = (ex.minRest ?? 11) * 36e5, hh = ms => new Date(ms).toISOString().slice(11, 16), res = [];
+  const subs = n => ex.abs.filter(a => a.sub && a.sub.name == n && a.id != ab.id);          // sostituzioni già assunte da n
+  for (const t of teams) { if (t.id == ab.team) continue;                                   // la stessa muta sta lavorando quel turno
+    const mine = cal.filter(o => o.team == t.id), own = mine.find(o => o.date == ab.date);
+    for (const name of t.members.filter(Boolean)) {
+      const busy = mine.filter(o => o.status == 'Lavoro').map(o => [o.s, o.e]).concat(subs(name).map(a => cal.find(o => o.date == a.date && o.team == a.team && o.status == 'Lavoro')).filter(Boolean).map(o => [o.s, o.e])), why = [];
+      if (ex.abs.some(a => a.date == ab.date && a.person == name)) why.push('assente in questa data');
+      if (subs(name).some(a => a.date == ab.date)) why.push("già impegnato in un'altra sostituzione");
+      if (busy.some(([s, e]) => s < x.e && e > x.s)) why.push('turno sovrapposto');
+      else if (busy.some(([s, e]) => (e <= x.s && x.s - e < rest) || (s >= x.e && s - x.e < rest))) why.push('riposo minimo non rispettato');
+      const w = own && own.status == 'Lavoro';
+      res.push({ name, team: t, own, ok: !why.length, why, pri: !own ? 3 : w ? 2 : own.pr ? 0 : 1,
+        status: !own ? 'Non in turnazione' : w ? 'Lavora ' + hh(own.s) + '–' + hh(own.e) : own.pr ? 'Riposo (prontezza operativa)' : 'Riposo' });
+    }
+  }
+  return res.sort((a, b) => b.ok - a.ok || a.pri - b.pri || a.name.localeCompare(b.name, 'it'));
+}
+if (typeof module !== "undefined") module.exports = { gen, presetPlan, PRESET, candidates };
