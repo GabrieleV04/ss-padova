@@ -34,3 +34,15 @@ const srt=k=>{SO=SO.k==k?{k,d:-SO.d}:{k,d:1};render()};
 const cf=(h,v)=>{CF[h]=v;render()};
 // Sceglie una persona tra più risultati nel confronto (k = 0 prima, 1 seconda)
 const pickC=(k,i)=>{PC[k?'b':'a']=PCM[k][i].name;render()};
+
+// Note, ispezioni e sostituzioni: ogni azione salva su GitHub (solo furiere) e ricarica lo stato
+const saveNote=async(d,t,v)=>{if(await sv('PUT','note',{date:d,team:t,text:v},'Nota salvata'))load()};
+const saveI=async()=>{const g=i=>$('#'+i);if(await sv('POST','insp',{id:IF.id||undefined,date:g('i_d').value,time:g('i_t').value,st:g('i_s').value,team:g('i_m').value,people:g('i_p').value,detail:g('i_x').value,on:g('i_a').checked},'Ispezione salvata')){IF=newI();load()}};
+const editI=id=>{IF={...S.extra.insp.find(i=>i.id==id)};render()};
+const togI=async id=>{const i=S.extra.insp.find(y=>y.id==id);if(await sv('POST','insp',{...i,on:!i.on},i.on?'Ispezione disattivata':'Ispezione attivata'))load()};
+const delI=async id=>{if(confirm('Eliminare questa ispezione?')&&await sv('POST','insp/del',{id},'Ispezione eliminata'))load()};
+const addAbs=async i=>{if(await sv('POST','absence',{date:SB.d,team:+SB.t,person:tm(+SB.t).members[i]},'Assenza segnalata'))load()};
+const delAbs=async id=>{if(confirm("Rimuovere l'assenza?")&&await sv('POST','absence/del',{id},'Assenza rimossa')){SG=0;load()}};
+const pickS=async i=>{const c=CS[i],a=S.extra.abs.find(y=>y.id==SG);if(confirm(`Confermi: ${c.name} (muta ${c.team.name}) sostituisce ${a.person}?`)&&await sv('POST','sub',{id:SG,name:c.name,team:c.team.id},'Sostituzione confermata')){SG=0;load()}};
+const undoSub=async id=>{if(confirm("Annullare la sostituzione e ripristinare l'assegnazione originale?")&&await sv('POST','sub/undo',{id},'Sostituzione annullata'))load()};
+const saveMR=async v=>{if(await sv('POST','minrest',{h:v},'Riposo minimo salvato'))load()};
